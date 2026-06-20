@@ -27,7 +27,6 @@ export interface AuditResults {
 export type ExtensionMessage =
   | { type: 'START_AUDIT' }
   | { type: 'RUN_AXE' }
-  | { type: 'HIGHLIGHT_ELEMENT'; payload: { selector: string } };
 
 export type AuditResponse =
   | { type: 'AUDIT_DONE'; payload: AuditResults }

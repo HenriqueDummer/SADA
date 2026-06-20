@@ -1,28 +1,15 @@
 import { useMemo, useState } from 'react';
-import type {
-  AuditResponse,
-  AuditResults,
-  ExtensionMessage,
-  Severity,
+import {
+  type AuditResponse,
+  type AuditResults,
+  type ExtensionMessage,
+  type Severity,
 } from '@/lib/messages';
+import { AuditViolationsResult } from './AuditViolationsResult';
+import { severities } from './severity';
+import { SeveritySummaryCard } from './SeveritySummaryCard';
 
 type AuditStatus = 'idle' | 'loading' | 'success' | 'error';
-
-const severityLabels: Record<Severity, string> = {
-  critical: 'Crítico',
-  serious: 'Sério',
-  moderate: 'Moderado',
-  minor: 'Menor',
-};
-
-const severityStyles: Record<Severity, string> = {
-  critical: 'bg-red-50 text-red-700 border-red-200',
-  serious: 'bg-orange-50 text-orange-700 border-orange-200',
-  moderate: 'bg-yellow-50 text-yellow-800 border-yellow-200',
-  minor: 'bg-blue-50 text-blue-700 border-blue-200',
-};
-
-const severities: Severity[] = ['critical', 'serious', 'moderate', 'minor'];
 
 export default function App() {
   const [status, setStatus] = useState<AuditStatus>('idle');
@@ -94,64 +81,16 @@ export default function App() {
 
       <section className="grid grid-cols-2 gap-2 border-b border-slate-200 bg-white px-4 py-3">
         {severities.map((severity) => (
-          <div
-            className={`rounded-md border px-3 py-2 ${severityStyles[severity]}`}
+          <SeveritySummaryCard
+            count={summary[severity]}
             key={severity}
-          >
-            <p className="text-xs font-medium">{severityLabels[severity]}</p>
-            <p className="mt-1 text-xl font-semibold leading-6">
-              {summary[severity]}
-            </p>
-          </div>
+            severity={severity}
+          />
         ))}
       </section>
 
       <section className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
-        {status === 'idle' && (
-          <p className="text-sm leading-6 text-slate-600">
-            Clique em analisar para executar o axe-core na aba atual.
-          </p>
-        )}
-
-        {status === 'error' && (
-          <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm leading-6 text-red-700">
-            {error}
-          </div>
-        )}
-
-        {status === 'success' && results?.violations.length === 0 && (
-          <div className="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm leading-6 text-emerald-700">
-            Nenhum problema encontrado.
-          </div>
-        )}
-
-        {status === 'success' && results && results.violations.length > 0 && (
-          <div className="space-y-2">
-            {results.violations.map((violation) => (
-              <article
-                className="rounded-md border border-slate-200 bg-white px-3 py-2"
-                key={violation.id}
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <p className="text-xs font-semibold uppercase text-slate-500">
-                      {severityLabels[violation.impact]}
-                    </p>
-                    <h2 className="mt-1 text-sm font-semibold leading-5">
-                      {violation.help}
-                    </h2>
-                  </div>
-                  <span className="rounded border border-slate-200 px-2 py-1 text-xs text-slate-600">
-                    {violation.nodes.length}
-                  </span>
-                </div>
-                <p className="mt-2 text-xs leading-5 text-slate-600">
-                  {violation.description}
-                </p>
-              </article>
-            ))}
-          </div>
-        )}
+        <AuditViolationsResult error={error} results={results} status={status} />
       </section>
     </main>
   );
