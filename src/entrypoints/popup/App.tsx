@@ -127,7 +127,7 @@ export default function App() {
 
         {status === 'success' && results && results.violations.length > 0 && (
           <div className="space-y-2">
-            {results.violations.slice(0, 10).map((violation) => (
+            {results.violations.map((violation) => (
               <article
                 className="rounded-md border border-slate-200 bg-white px-3 py-2"
                 key={violation.id}
