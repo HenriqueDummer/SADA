@@ -1,22 +1,26 @@
+@import "@fontsource/geist-sans/400.css";
+@import "@fontsource/geist-sans/500.css";
+@import "@fontsource/geist-sans/600.css";
+@import "@fontsource/geist-sans/700.css";
 @import "tailwindcss";
 
 :root {
-  color-scheme: light;
+  color-scheme: dark;
   font-family:
-    Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
-    sans-serif;
+    "Geist Sans", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+    "Segoe UI", sans-serif;
 }
 
 html,
 body,
 #root {
-  min-width: 380px;
-  min-height: 520px;
+  width: 100%;
+  min-height: 100vh;
   margin: 0;
 }
 
 body {
-  background: #f8fafc;
+  background: #0b0b12;
 }
 
 button,

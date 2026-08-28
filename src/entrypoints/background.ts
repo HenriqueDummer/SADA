@@ -1,16 +1,53 @@
-import type { AuditResponse, ExtensionMessage } from '@/lib/messages';
+import type {
+  AuditResponse,
+  ExtensionMessage,
+  HighlightResponse,
+} from "@/lib/messages";
 
-const CONTENT_SCRIPT_FILE = '/content-scripts/content.js';
+const CONTENT_SCRIPT_FILE = "/content-scripts/content.js";
 
 export default defineBackground(() => {
-  browser.runtime.onMessage.addListener(
-    async (message: ExtensionMessage): Promise<AuditResponse | undefined> => {
-      if (message.type !== 'START_AUDIT') return undefined;
+  enableSidePanelOnActionClick();
 
-      return startAudit();
+  browser.runtime.onMessage.addListener(
+    async (
+      message: ExtensionMessage,
+    ): Promise<AuditResponse | HighlightResponse | undefined> => {
+      if (message.type === "START_AUDIT") {
+        return startAudit();
+      }
+
+      if (message.type === "HIGHLIGHT_NODE") {
+        return highlightNode(message.payload.target);
+      }
+
+      return undefined;
     },
   );
 });
+
+function enableSidePanelOnActionClick() {
+  const chromeSidePanel = (
+    globalThis as {
+      chrome?: {
+        sidePanel?: {
+          setPanelBehavior: (options: {
+            openPanelOnActionClick: boolean;
+          }) => Promise<void>;
+        };
+      };
+    }
+  ).chrome?.sidePanel;
+
+  chromeSidePanel
+    ?.setPanelBehavior({ openPanelOnActionClick: true })
+    .catch((error) => {
+      console.error(
+        "[SADA] Nao foi possivel configurar o painel lateral.",
+        error,
+      );
+    });
+}
 
 async function startAudit(): Promise<AuditResponse> {
   const [tab] = await browser.tabs.query({
@@ -20,8 +57,8 @@ async function startAudit(): Promise<AuditResponse> {
 
   if (!tab?.id || !isAuditableUrl(tab.url)) {
     return {
-      type: 'AUDIT_ERROR',
-      payload: { message: 'Esta pagina nao pode ser auditada.' },
+      type: "AUDIT_ERROR",
+      payload: { message: "Esta pagina nao pode ser auditada." },
     };
   }
 
@@ -38,10 +75,43 @@ async function startAudit(): Promise<AuditResponse> {
     const message =
       error instanceof Error
         ? error.message
-        : 'Nao foi possivel iniciar a auditoria.';
+        : "Nao foi possivel iniciar a auditoria.";
 
     return {
-      type: 'AUDIT_ERROR',
+      type: "AUDIT_ERROR",
+      payload: { message },
+    };
+  }
+}
+
+async function highlightNode(target: string[]): Promise<HighlightResponse> {
+  const [tab] = await browser.tabs.query({
+    active: true,
+    currentWindow: true,
+  });
+
+  if (!tab?.id || !isAuditableUrl(tab.url)) {
+    return {
+      type: "HIGHLIGHT_ERROR",
+      payload: { message: "Esta pagina nao pode ser inspecionada." },
+    };
+  }
+
+  try {
+    const response = await browser.tabs.sendMessage(tab.id, {
+      type: "HIGHLIGHT_NODE",
+      payload: { target },
+    } satisfies ExtensionMessage);
+
+    return response as HighlightResponse;
+  } catch (error) {
+    const message =
+      error instanceof Error
+        ? error.message
+        : "Nao foi possivel localizar o elemento na pagina.";
+
+    return {
+      type: "HIGHLIGHT_ERROR",
       payload: { message },
     };
   }
@@ -53,12 +123,12 @@ async function sendRunAxeMessage(tabId: number): Promise<unknown> {
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     try {
       return await browser.tabs.sendMessage(tabId, {
-        type: 'RUN_AXE',
+        type: "RUN_AXE",
       } satisfies ExtensionMessage);
     } catch (error) {
       const isConnectionError =
         error instanceof Error &&
-        error.message.includes('Could not establish connection');
+        error.message.includes("Could not establish connection");
 
       if (!isConnectionError || attempt === maxAttempts) {
         throw error;
