@@ -1,5 +1,6 @@
-import type { Result as AxeResult, AxeResults } from "axe-core";
+import type { Locale, Result as AxeResult, AxeResults } from "axe-core";
 import axe from "axe-core";
+import ptBR from "axe-core/locales/pt_BR.json";
 import type {
 	AuditResponse,
 	AuditResults,
@@ -14,11 +15,42 @@ declare global {
 	}
 }
 
+const ptBRFailureSummaries = {
+	any: {
+		failureMessage(checks: string[]) {
+			let out = "Corrija qualquer um dos itens a seguir:";
+			for (const check of checks) {
+				out += `\n  ${check.split("\n").join("\n  ")}`;
+			}
+			return out;
+		},
+	},
+	none: {
+		failureMessage(checks: string[]) {
+			let out = "Corrija todos os itens a seguir:";
+			for (const check of checks) {
+				out += `\n  ${check.split("\n").join("\n  ")}`;
+			}
+			return out;
+		},
+	},
+};
+
+const ptBRIncompleteFallbackMessage =
+	"O axe nao conseguiu identificar o motivo. Utilize o inspetor de elementos para investigar!";
+
 export default defineContentScript({
 	registration: "runtime",
 	main() {
 		if (window.__SADA_CONTENT_SCRIPT_READY__) return;
 		window.__SADA_CONTENT_SCRIPT_READY__ = true;
+		axe.configure({
+			locale: {
+				...ptBR,
+				failureSummaries: ptBRFailureSummaries,
+				incompleteFallbackMessage: ptBRIncompleteFallbackMessage,
+			} as unknown as Locale,
+		});
 
 		browser.runtime.onMessage.addListener(
 			async (message: ExtensionMessage): Promise<AuditResponse | undefined> => {

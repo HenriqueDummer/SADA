@@ -31,9 +31,7 @@ async function startAudit(): Promise<AuditResponse> {
       files: [CONTENT_SCRIPT_FILE],
     });
 
-    const response = await browser.tabs.sendMessage(tab.id, {
-      type: 'RUN_AXE',
-    } satisfies ExtensionMessage);
+    const response = await sendRunAxeMessage(tab.id);
 
     return response as AuditResponse;
   } catch (error) {
@@ -46,6 +44,28 @@ async function startAudit(): Promise<AuditResponse> {
       type: 'AUDIT_ERROR',
       payload: { message },
     };
+  }
+}
+
+async function sendRunAxeMessage(tabId: number): Promise<unknown> {
+  const maxAttempts = 3;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      return await browser.tabs.sendMessage(tabId, {
+        type: 'RUN_AXE',
+      } satisfies ExtensionMessage);
+    } catch (error) {
+      const isConnectionError =
+        error instanceof Error &&
+        error.message.includes('Could not establish connection');
+
+      if (!isConnectionError || attempt === maxAttempts) {
+        throw error;
+      }
+
+      await new Promise((resolve) => setTimeout(resolve, attempt * 150));
+    }
   }
 }
 
