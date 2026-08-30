@@ -88,6 +88,15 @@ export default defineContentScript({
   },
 });
 
+interface TrackedElementStyle {
+  outline: string;
+  outlineOffset: string;
+  transition: string;
+}
+
+let trackedElement: HTMLElement | null = null;
+let trackedElementOriginalStyle: TrackedElementStyle | null = null;
+
 function highlightNode(target: string[]): HighlightResponse {
   const selector = target[target.length - 1];
 
@@ -108,21 +117,20 @@ function highlightNode(target: string[]): HighlightResponse {
       };
     }
 
+    restoreTrackedElement();
+
     element.scrollIntoView({ behavior: "smooth", block: "center" });
 
-    const previousOutline = element.style.outline;
-    const previousOutlineOffset = element.style.outlineOffset;
-    const previousTransition = element.style.transition;
+    trackedElementOriginalStyle = {
+      outline: element.style.outline,
+      outlineOffset: element.style.outlineOffset,
+      transition: element.style.transition,
+    };
+    trackedElement = element;
 
     element.style.transition = "outline-color 0.15s ease";
-    element.style.outline = "3px solid #a855f7";
+    element.style.outline = "3px solid #FF0000";
     element.style.outlineOffset = "2px";
-
-    window.setTimeout(() => {
-      element.style.outline = previousOutline;
-      element.style.outlineOffset = previousOutlineOffset;
-      element.style.transition = previousTransition;
-    }, 2000);
 
     return { type: "HIGHLIGHT_DONE" };
   } catch (error) {
@@ -136,6 +144,18 @@ function highlightNode(target: string[]): HighlightResponse {
       payload: { message: detail },
     };
   }
+}
+
+function restoreTrackedElement() {
+  if (trackedElement && trackedElementOriginalStyle) {
+    trackedElement.style.outline = trackedElementOriginalStyle.outline;
+    trackedElement.style.outlineOffset =
+      trackedElementOriginalStyle.outlineOffset;
+    trackedElement.style.transition = trackedElementOriginalStyle.transition;
+  }
+
+  trackedElement = null;
+  trackedElementOriginalStyle = null;
 }
 
 function mapAxeResults(results: AxeResults): AuditResults {
