@@ -1,5 +1,11 @@
 import { useEffect, useState } from 'react';
-import type { AuditResults, AuditViolation } from '@/lib/messages';
+import type {
+  AiExplanation,
+  AuditResults,
+  AuditViolation,
+  ExplainResponse,
+  ExtensionMessage,
+} from '@/lib/messages';
 import {
   ChevronDownIcon,
   ChevronLeftIcon,
@@ -77,13 +83,21 @@ interface ViolationCardProps {
   violation: AuditViolation;
 }
 
+type AiExplanationState =
+  | { status: 'idle' }
+  | { status: 'pending' }
+  | { status: 'success'; explanation: AiExplanation }
+  | { status: 'error'; message: string };
+
 function ViolationCard({
   isExpanded,
   onLocate,
   onToggleExpanded,
   violation,
 }: ViolationCardProps) {
-  const [aiState, setAiState] = useState<'idle' | 'pending'>('idle');
+  const [aiState, setAiState] = useState<AiExplanationState>({
+    status: 'idle',
+  });
   const [nodeIndex, setNodeIndex] = useState(0);
 
   useEffect(() => {
@@ -94,6 +108,10 @@ function ViolationCard({
   const currentIndex = Math.min(nodeIndex, totalNodes - 1);
   const currentNode = violation.nodes[currentIndex];
 
+  useEffect(() => {
+    setAiState({ status: 'idle' });
+  }, [violation.id, currentIndex]);
+
   function handleToggleKeyDown(event: React.KeyboardEvent) {
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
@@ -101,9 +119,42 @@ function ViolationCard({
     }
   }
 
-  function handleExplain() {
-    setAiState('pending');
-    window.setTimeout(() => setAiState('idle'), 1500);
+  async function handleExplain() {
+    if (!currentNode) return;
+
+    setAiState({ status: 'pending' });
+
+    try {
+      const response = (await browser.runtime.sendMessage({
+        type: 'EXPLAIN_VIOLATION',
+        payload: {
+          ruleId: violation.id,
+          impact: violation.impact,
+          description: violation.description,
+          html: currentNode.html,
+        },
+      } satisfies ExtensionMessage)) as ExplainResponse | undefined;
+
+      if (!response || response.type === 'EXPLAIN_ERROR') {
+        setAiState({
+          status: 'error',
+          message:
+            response?.payload.message ??
+            'Nao foi possivel gerar a explicacao com IA.',
+        });
+        return;
+      }
+
+      setAiState({ status: 'success', explanation: response.payload });
+    } catch (error) {
+      setAiState({
+        status: 'error',
+        message:
+          error instanceof Error
+            ? error.message
+            : 'Nao foi possivel gerar a explicacao com IA.',
+      });
+    }
   }
 
   function goToPrevious() {
@@ -214,17 +265,64 @@ function ViolationCard({
                 Localizar na página
               </button>
               <button
-                className="flex flex-1 items-center justify-center gap-1.5 rounded-md border border-violet-400/20 bg-violet-500/10 px-2 py-1.5 text-[11px] font-medium text-violet-300 transition hover:bg-violet-500/20"
+                className="flex flex-1 items-center justify-center gap-1.5 rounded-md border border-violet-400/20 bg-violet-500/10 px-2 py-1.5 text-[11px] font-medium text-violet-300 transition hover:bg-violet-500/20 disabled:cursor-wait disabled:opacity-60"
+                disabled={aiState.status === 'pending'}
                 onClick={handleExplain}
                 type="button"
               >
                 <SparkleIcon className="h-3.5 w-3.5" />
-                {aiState === 'pending' ? 'Em breve...' : 'Explicar com IA'}
+                {aiState.status === 'pending'
+                  ? 'Analisando...'
+                  : 'Explicar com IA'}
               </button>
             </div>
+
+            {aiState.status === 'error' && (
+              <div className="mt-3 rounded-lg border border-red-500/20 bg-red-500/10 px-3 py-2 text-xs leading-5 text-red-400">
+                {aiState.message}
+              </div>
+            )}
+
+            {aiState.status === 'success' && (
+              <div className="mt-3 space-y-3 rounded-lg border border-violet-400/20 bg-violet-500/5 p-3">
+                <ExplanationSection title="O que está errado">
+                  {aiState.explanation.whatIsTheProblem}
+                </ExplanationSection>
+                <ExplanationSection title="Impacto para pessoas com deficiência">
+                  {aiState.explanation.impactOnDisabledUsers}
+                </ExplanationSection>
+                <ExplanationSection title="Como corrigir">
+                  {aiState.explanation.howToFix}
+                </ExplanationSection>
+                <div>
+                  <p className="text-xs font-semibold text-white">
+                    Exemplo corrigido
+                  </p>
+                  <pre className="mt-1.5 max-h-32 overflow-auto rounded-md border border-white/10 bg-black/30 p-2">
+                    <code className="whitespace-pre-wrap break-all font-mono text-[11px] leading-5 text-emerald-300">
+                      {aiState.explanation.correctedCodeExample}
+                    </code>
+                  </pre>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </div>
     </article>
+  );
+}
+
+interface ExplanationSectionProps {
+  children: string;
+  title: string;
+}
+
+function ExplanationSection({ children, title }: ExplanationSectionProps) {
+  return (
+    <div>
+      <p className="text-xs font-semibold text-white">{title}</p>
+      <p className="mt-1 text-xs leading-5 text-slate-300">{children}</p>
+    </div>
   );
 }

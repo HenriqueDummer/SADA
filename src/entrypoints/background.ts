@@ -1,5 +1,8 @@
+import { explainViolation } from "@/lib/gemini";
 import type {
   AuditResponse,
+  ExplainResponse,
+  ExplainViolationPayload,
   ExtensionMessage,
   HighlightResponse,
 } from "@/lib/messages";
@@ -12,13 +15,19 @@ export default defineBackground(() => {
   browser.runtime.onMessage.addListener(
     async (
       message: ExtensionMessage,
-    ): Promise<AuditResponse | HighlightResponse | undefined> => {
+    ): Promise<
+      AuditResponse | HighlightResponse | ExplainResponse | undefined
+    > => {
       if (message.type === "START_AUDIT") {
         return startAudit();
       }
 
       if (message.type === "HIGHLIGHT_NODE") {
         return highlightNode(message.payload.target);
+      }
+
+      if (message.type === "EXPLAIN_VIOLATION") {
+        return explainViolationMessage(message.payload);
       }
 
       return undefined;
@@ -136,6 +145,23 @@ async function sendRunAxeMessage(tabId: number): Promise<unknown> {
 
       await new Promise((resolve) => setTimeout(resolve, attempt * 150));
     }
+  }
+}
+
+async function explainViolationMessage(
+  payload: ExplainViolationPayload,
+): Promise<ExplainResponse> {
+  try {
+    const explanation = await explainViolation(payload);
+
+    return { type: "EXPLAIN_DONE", payload: explanation };
+  } catch (error) {
+    const message =
+      error instanceof Error
+        ? error.message
+        : "Nao foi possivel gerar a explicacao com IA.";
+
+    return { type: "EXPLAIN_ERROR", payload: { message } };
   }
 }
 
